@@ -11,7 +11,7 @@ setup(
     author="Lead Gen Jay",
     packages=find_namespace_packages(include=["cli_anything.*"]),
     package_data={
-        "cli_anything.gohighlevel": ["skills/*.md"],
+        "cli_anything.gohighlevel": ["skills/*.md", "data/*.json"],
     },
     install_requires=[
         "click>=8.0.0",

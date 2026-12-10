@@ -162,6 +162,53 @@ def delete(path: str, data: dict[str, Any] | None = None, version: str | None = 
         return {"status": "deleted", "statusCode": resp.status_code}
 
 
+def _agency_token() -> str:
+    """The agency-level key, for the few calls a sub-account key cannot make.
+
+    Read from GHL_AGENCY_API_KEY (or GHL_ACCOUNT_API_KEY). Most members never need it:
+    every sub-account call works with the key saved by `ghl keys paste api-key`.
+    """
+    for var in ("GHL_AGENCY_API_KEY", "GHL_ACCOUNT_API_KEY"):
+        token = os.environ.get(var, "").strip()
+        if token:
+            return token
+    print(
+        "Error: this call needs an agency-level key, not a sub-account key.\n"
+        "Most calls don't. If you do need it, set GHL_AGENCY_API_KEY for this one command.",
+        file=sys.stderr,
+    )
+    sys.exit(1)
+
+
+def _query(params: dict[str, Any] | None) -> dict[str, Any] | None:
+    """GHL reads `true`, not Python's `True`, in a query string."""
+    if not params:
+        return params
+    return {k: (str(v).lower() if isinstance(v, bool) else v)
+            for k, v in params.items() if v is not None}
+
+
+def request(method: str, path: str, params: dict[str, Any] | None = None,
+            data: Any = None, version: str | None = None, agency: bool = False) -> Any:
+    """Make any call to the GHL API. Used by `ghl api` and `ghl call`."""
+    headers = _headers(version, path)
+    if agency:
+        headers["Authorization"] = f"Bearer {_agency_token()}"
+    kwargs: dict[str, Any] = {"headers": headers, "timeout": 30}
+    if params:
+        kwargs["params"] = _query(params)
+    if data is not None:
+        kwargs["json"] = data
+    resp = _send(method.upper(), f"{BASE_URL}{path}", **kwargs)
+    resp.raise_for_status()
+    if not resp.content:
+        return {"status": "ok", "statusCode": resp.status_code}
+    try:
+        return resp.json()
+    except (json.JSONDecodeError, requests.exceptions.JSONDecodeError):
+        return {"status": "ok", "statusCode": resp.status_code, "text": resp.text}
+
+
 def format_output(data: Any, as_json: bool = False) -> str:
     """Format API response for display."""
     if as_json:

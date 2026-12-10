@@ -400,3 +400,74 @@ class InternalGHLClient:
             "POST", f"/workflow/{self.location_id}/tags/create", {"tag": tag}
         )
         return bool(result and not result.get("_error"))
+
+# ── AI agents (the web app's own route) ──────────────────────────────────
+# The public API refuses an agent's email-channel settings ("property
+# emailSettings should not exist"). The GHL web app saves them through this
+# service instead, with the same Firebase session the workflow commands use.
+# Route and payload read from the app's ai-employees bundle on 2026-12-07:
+#   GET/PUT {AI_EMPLOYEES_URL}/employees/{agentId}, partial PUT accepted,
+#   body {locationId, emailSettings{...}, emailWaitTime, emailWaitTimeUnit}.
+AI_EMPLOYEES_URL = "https://services.leadconnectorhq.com/ai-employees"
+
+
+# Which inbound channels an agent answers is a separate service (the app's
+# Deploy tab): GET/POST/PATCH {AGENT_DEPLOYMENT_URL}/routing-config/configs.
+AGENT_DEPLOYMENT_URL = "https://services.leadconnectorhq.com/agent-deployment"
+
+
+def agent_deployment_request(method: str, path: str, body: Optional[dict] = None,
+                             token_mgr: Optional["TokenManager"] = None) -> dict:
+    """Call the web app's agent-deployment service (which channels an agent answers)."""
+    return ai_employees_request(method, path, body, token_mgr, base=AGENT_DEPLOYMENT_URL)
+
+
+def ai_employees_request(method: str, path: str, body: Optional[dict] = None,
+                         token_mgr: Optional["TokenManager"] = None,
+                         base: Optional[str] = None) -> dict:
+    """Call the web app's AI-agents service. Raises RuntimeError with GHL's answer on failure."""
+    token = (token_mgr or TokenManager()).get_token()
+    headers = {
+        "token-id": token.encode("ascii", "ignore").decode("ascii").strip(),
+        "channel": "APP",
+        "source": "WEB_USER",
+        "version": API_VERSION,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": CHROME_UA,
+    }
+    data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(f"{base or AI_EMPLOYEES_URL}{path}", data=data, headers=headers,
+                                 method=method.upper())
+    try:
+        with urllib.request.urlopen(req, timeout=40, context=CTX) as resp:
+            raw = resp.read().decode("utf-8")
+            return json.loads(raw) if raw.strip() else {}
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", "ignore")[:400]
+        raise RuntimeError(f"GHL answered {e.code} on {method.upper()} {path}: {detail}") from None
+
+
+def email_settings(from_name: str, from_email: str, *, greeting: str = "",
+                   signature: str = "", wait: Optional[int] = None, wait_unit: str = "minutes",
+                   cc: Optional[list] = None, bcc: Optional[list] = None) -> dict:
+    """The emailSettings object the web app's 3-step email wizard saves (plain text)."""
+    return {
+        "senderDetails": {
+            "fromName": from_name,
+            "fromEmail": from_email,
+            "ccEnabled": bool(cc),
+            "bccEnabled": bool(bcc),
+            "ccRecipients": list(cc or []),
+            "bccRecipients": list(bcc or []),
+        },
+        "replyBehavior": {
+            "greetingPersonalization": greeting,
+            "waitTimeType": "custom" if wait is not None else "same",
+            "customWaitTime": wait if wait is not None else 1,
+            "customWaitTimeUnit": wait_unit,
+        },
+        "emailFormat": "plain_text",
+        "signature": signature,
+        "templateId": "",
+    }

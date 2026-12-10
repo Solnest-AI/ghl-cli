@@ -98,6 +98,8 @@ Open a new chat in Claude Code and just ask:
 - "What's sitting in my sales pipeline right now?"
 - "Build me a draft workflow: when someone gets the `new-lead` tag, send a welcome email, wait two
   days, then text them."
+- "Tag everyone who stayed with us last summer as `past-guest`."
+- "Set up a Conversation AI agent that drafts replies to guest emails from my FAQ."
 
 Reads just happen. Anything that writes, Claude shows you first and waits for your yes. Workflows
 are always built as drafts with a link to open them in GoHighLevel, and you click Publish
@@ -125,6 +127,24 @@ On Windows (PowerShell), the same commands start with the Windows path instead:
 ```
 
 Add `--help` to any command to see its options.
+
+### The whole GoHighLevel API (2.3.0)
+
+The commands above cover the everyday jobs. Everything else GoHighLevel's API can do is reachable
+too, so Claude never has to tell you "the CLI can't do that":
+
+```bash
+~/ghl-cli/.venv/bin/ghl ops search tag                  # find one of 648 operations
+~/ghl-cli/.venv/bin/ghl ops show add_contact_tags       # what it takes
+~/ghl-cli/.venv/bin/ghl call add_contact_tags contactId=abc tags=vip --dry-run
+~/ghl-cli/.venv/bin/ghl api GET /contacts/ -q locationId={locationId}   # any endpoint
+~/ghl-cli/.venv/bin/ghl ai agents list                  # Conversation AI agents
+~/ghl-cli/.venv/bin/ghl kb list                         # their knowledge bases
+~/ghl-cli/.venv/bin/ghl --account second contacts list  # a second sub-account
+```
+
+A second sub-account goes in `~/.ghl-cli/accounts.json` (beside your keys, so updates never touch
+it). It never holds a key itself, only where the key lives.
 
 ---
 

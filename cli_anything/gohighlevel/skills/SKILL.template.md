@@ -1,11 +1,11 @@
 ---
 name: ghl-cli
-description: Drive your own GoHighLevel sub-account from the terminal with the ghl CLI. Read contacts, opportunities, calendars, conversations, forms and workflows; build, edit and clone workflows as drafts. Use when the user says "ghl", "gohighlevel", "workflow", "fix my GHL keys", "update the GHL CLI", "remove the GHL CLI", or asks to read or change anything in their GoHighLevel account.
+description: Drive your own GoHighLevel sub-account from the terminal with the ghl CLI. Use it FIRST for any GoHighLevel work. Read contacts, opportunities, calendars, conversations, forms and workflows; build, edit and clone workflows as drafts; reach any other GHL API call (648 operations via `ghl call`, any endpoint via `ghl api`); manage Conversation AI agents and knowledge bases. Use when the user says "ghl", "gohighlevel", "workflow", "fix my GHL keys", "update the GHL CLI", "remove the GHL CLI", or asks to read or change anything in their GoHighLevel account.
 ---
 
 # GHL CLI
 
-`ghl` is a command line for GoHighLevel. It reads and manages your CRM data (contacts, opportunities, calendars, conversations, emails, payments, forms, social, locations, documents) and builds workflows for you. It only ever talks to the one sub-account saved in your settings.
+`ghl` is a command line for GoHighLevel. It reads and manages your CRM data (contacts, opportunities, calendars, conversations, emails, payments, forms, social, locations, documents) and builds workflows for you. It talks to the sub-account saved in your settings, or to another one you name with `--account` (see "Other sub-accounts" below). Anything the hand-written commands don't cover is still reachable through `ghl call` and `ghl api`, so never tell the user "the CLI can't do that" without checking `ghl ops search` first.
 
 Always run it by this absolute path, from any folder. Quote it, because the path may contain spaces:
 
@@ -61,11 +61,68 @@ update either.
 "$GHL" workflows list
 ```
 
-Groups: contacts, opportunities, calendars, conversations, workflows, emails, payments, forms, social, locations, documents. Run `"$GHL" --help` for the full list.
+Groups: contacts, opportunities, calendars, conversations, workflows, emails, payments, forms, social, locations, documents, plus `ops`, `call`, `api`, `accounts`, `ai` and `kb` (below). Run `"$GHL" --help` for the full list.
 
 Add `--json` before the group name for machine-readable output, for example `"$GHL" --json workflows list`. Note that `contacts list` with `--json` returns the bare list of contacts and drops the paging info; every other command returns the whole response.
 
 `--location-id ID` before the group name points one command at a different sub-account. Do that only if the user asked for it.
+
+## Everything else the API can do: `ops`, `call`, `api`
+
+The hand-written groups above cover the common jobs. For anything else, search the catalog of 648 GoHighLevel API operations, then call one:
+
+```bash
+"$GHL" ops groups                            # 43 API areas
+"$GHL" ops search tag                        # find an operation by words
+"$GHL" ops show add_contact_tags             # method, path, and what it takes
+"$GHL" call add_contact_tags contactId=abc tags=vip,past-guest     # write: plain yes first
+"$GHL" call <name> ... --dry-run             # print the request, send nothing
+"$GHL" call delete_contact contactId=abc --confirm   # destructive ops refuse without --confirm
+"$GHL" api GET /contacts/ -q locationId={locationId} -q limit=5    # any endpoint, exactly as written
+```
+
+- `call` takes `key=value`. `@file` reads a value from a file, arrays take `a,b,c` or JSON, objects take JSON. `locationId`, `companyId` and `altId` are filled in for you.
+- `--dry-run` first for any write you haven't run before, then show the user what it will do and get a plain yes. `--confirm` only after a plain yes, same as rule 6.
+- `api` sends exactly what you write and checks nothing.
+- A few operations are agency-level and need an agency key (`GHL_AGENCY_API_KEY`). Most users never need them; if one asks for it, tell the user what it is for and let them decide.
+- The catalog's definitions can be wrong for a few endpoints. If `call` gets a 4xx that looks like a wrong field name, check HighLevel's API reference (marketplace.gohighlevel.com/docs) and use `api`.
+
+## Conversation AI agents and knowledge bases
+
+```bash
+"$GHL" ai agents list
+"$GHL" ai agents get AGENT_ID
+"$GHL" ai agents create --name "Guest Support" --personality @p.txt --goal "..." \
+       --instructions @i.txt --channel Email --kb KB_ID       # created with mode off (write)
+"$GHL" ai agents update AGENT_ID --mode suggestive             # write
+"$GHL" ai agents delete AGENT_ID --confirm                     # only after a plain yes
+"$GHL" kb list
+"$GHL" kb create --name "Guest FAQ"                            # write
+"$GHL" kb faqs add KB_ID --question "..." --answer "..."       # write
+"$GHL" kb faqs import KB_ID faqs.json                          # list of {question, answer}, or a CSV (write)
+"$GHL" kb faqs list KB_ID
+```
+
+- **`--mode auto-pilot` makes the agent reply to real customers by itself.** That is a send: say so plainly and get a plain yes first. `suggestive` only drafts replies for a human to send.
+- An Email agent does nothing until it has sender settings and is deployed on the Email channel. Those two use the workflow token, so they need `--experimental`:
+  `"$GHL" --experimental ai agents email AGENT_ID --from-name "..." --from-email you@yourdomain.com` and
+  `"$GHL" --experimental ai agents deploy AGENT_ID --channel Email`. Both are writes.
+- `"$GHL" ai agents actions AGENT_ID` lists or adds handover actions (hand the chat to a human).
+
+## Other sub-accounts: `--account`
+
+A GoHighLevel key works for one sub-account only. To work in a second one, the user makes a Private Integration key in that sub-account, and you add it to `~/.ghl-cli/accounts.json` (it sits beside their keys, so updates never touch it):
+
+```json
+{"accounts": {
+  "second": {"location_id": "THE_SUB_ACCOUNT_ID", "key": "env:GHL_SECOND_KEY", "note": "what it is"}
+}}
+```
+
+- `key` is never the key itself. It is `env:NAME` (read from that environment variable), an `op://` reference (needs the 1Password CLI, `op`), or left out to use the key saved with `ghl keys paste api-key`.
+- `"$GHL" accounts list` shows the names and where each key lives, never a key.
+- `"$GHL" --account second contacts list` runs any command there.
+- A 401 "location is not accessible from this token" means the key belongs to a different sub-account than the one being called. Fix the account entry; the key itself is fine.
 
 ## Health checks and fixes
 

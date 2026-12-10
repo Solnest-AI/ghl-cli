@@ -3,6 +3,23 @@
 To update: say "update the GHL CLI" in Claude Code, or run `ghl update`. Your keys and settings
 are kept. `ghl update --undo` goes back one version.
 
+## 2.3.0 (2026-12-10)
+
+- **The whole GoHighLevel API.** `ghl ops search <words>` finds any of 648 API operations,
+  `ghl ops show <name>` says what it takes, and `ghl call <name> key=value` runs it.
+  `--dry-run` prints the request without sending it, and anything that deletes needs `--confirm`.
+  `ghl api METHOD PATH` calls any endpoint exactly as written. So if there's no ready-made
+  command for something, Claude can still do it.
+- **Conversation AI agents and knowledge bases.** `ghl ai agents` lists, creates, changes and
+  deletes agents, sets an Email agent's sender details and deploys it on a channel. `ghl kb`
+  manages knowledge bases, and `ghl kb faqs import` loads a whole FAQ file at once. New agents
+  start switched off. Switching one to auto-pilot means it replies to real customers, so Claude
+  asks you first.
+- **More than one sub-account.** List them in `~/.ghl-cli/accounts.json` and run any command
+  with `--account NAME`. The file never holds a key, only where the key lives.
+
+Nothing to do after updating. Your keys and settings stay as they are.
+
 ## 2.2.0 (2026-11-24)
 
 - **It updates itself.** Setup now turns on automatic updates. Once a day, when Claude Code

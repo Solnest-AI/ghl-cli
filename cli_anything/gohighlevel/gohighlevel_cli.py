@@ -81,15 +81,30 @@ def _loc(ctx: click.Context) -> str:
 
 @click.group(invoke_without_command=True)
 @click.option("--json", "use_json", is_flag=True, help="Output as JSON")
-@click.option("--location-id", envvar="GHL_LOCATION_ID", default=None, help="GHL Location/Sub-account ID")
+@click.option("--location-id", default=None, help="GHL Location/Sub-account ID")
+@click.option("-a", "--account", envvar="GHL_ACCOUNT", default=None,
+              help="Named sub-account from ~/.ghl-cli/accounts.json (see: ghl accounts list)")
 @click.option("--experimental", is_flag=True, help="Enable experimental commands (internal GHL API)")
 @click.version_option(__version__, prog_name="ghl")
 @click.pass_context
-def cli(ctx, use_json, location_id, experimental):
-    """GoHighLevel CLI — manage contacts, workflows, calendars, and more."""
+def cli(ctx, use_json, location_id, account, experimental):
+    """GoHighLevel CLI — manage contacts, workflows, calendars, and more.
+
+    Every GHL API call is reachable: `ghl ops search <word>` finds an operation,
+    `ghl call <name> key=value` runs it, and `ghl api METHOD PATH` calls any
+    endpoint directly.
+    """
     ctx.ensure_object(dict)
     ctx.obj["json"] = use_json
-    ctx.obj["location_id"] = location_id
+    if account:
+        from cli_anything.gohighlevel.utils import accounts as accounts_mod
+        try:
+            picked = accounts_mod.activate(account, sys.argv[1:])
+        except accounts_mod.AccountError as e:
+            click.echo(f"Error: {e}", err=True)
+            sys.exit(2)
+        location_id = location_id or picked["location_id"]
+    ctx.obj["location_id"] = location_id or os.environ.get("GHL_LOCATION_ID") or None
     ctx.obj["experimental"] = experimental
     if ctx.invoked_subcommand is None:
         ctx.invoke(repl)
@@ -2282,6 +2297,15 @@ def locations_users(ctx):
         _output(ctx, data, "Users")
     except Exception as e:
         _handle_error(e)
+
+
+# ===========================================================================
+# The whole API: api, ops, call, accounts, ai, kb
+# ===========================================================================
+
+from cli_anything.gohighlevel import ops_cli  # noqa: E402
+
+ops_cli.register(cli, _output, _handle_error, _loc)
 
 
 # ===========================================================================

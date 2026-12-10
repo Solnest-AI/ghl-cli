@@ -40,7 +40,7 @@ def test_member_docs_have_no_em_dash_or_dead_ends():
 
 # Global options the top-level group takes before a command name.
 _GLOBAL_FLAGS = {"--json", "--experimental", "--version", "--help"}
-_GLOBAL_WITH_VALUE = {"--location-id"}
+_GLOBAL_WITH_VALUE = {"--location-id", "--account", "-a"}
 _STOP = {"|", "||", "&&", ";", ">", ">>", "2>&1", "2>/dev/null"}
 # A token that runs the CLI: ghl, ghl.exe, or a path ending in one (quotes and & allowed).
 _GHL_TOKEN = re.compile(r"""^["'(&]*(?:\S*[/\\])?ghl(?:\.exe)?["')]?$""")
